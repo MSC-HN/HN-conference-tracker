@@ -335,6 +335,7 @@ button.stat:hover{border-color:var(--blue)}button.stat.sel{border:2px solid var(
 .edcard{background:#fff;border-radius:16px;padding:22px;width:min(380px,100%);box-shadow:0 20px 50px rgba(11,42,91,.25)}.edcard input{width:100%;height:44px;font-size:15px}
 .shtoast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#0B2A5B;color:#fff;padding:12px 16px;border-radius:12px;display:flex;align-items:center;gap:14px;z-index:70;box-shadow:0 12px 30px rgba(11,42,91,.3);max-width:min(640px,92vw);font-size:14px}.shtoast.hidden{display:none}
 @media(min-width:861px){nav{position:sticky;top:0;align-self:flex-start;height:100vh;overflow:auto}}
+.edl{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:10px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -551,7 +552,7 @@ button.stat:hover{border-color:var(--blue)}button.stat.sel{border:2px solid var(
 </section>
 </main>
 </div>
-<div class="edmodal hidden" id="edModal" role="dialog" aria-modal="true" aria-labelledby="edTitle"><form class="edcard" id="edForm"><h2 id="edTitle" style="margin:0">Editor sign-in</h2><p class="note" style="margin:6px 0 14px">Enter the editor code Boi gave you. You only need to do this once on each device.</p><input id="edCode" type="password" autocomplete="off" placeholder="Editor code" aria-label="Editor code"><div class="note" id="edErr" role="status" style="min-height:18px;margin:8px 0 4px;color:var(--orange)"></div><div class="tools" style="justify-content:flex-end;gap:8px"><button type="button" id="edCancel">Cancel</button><button type="submit" class="primary" id="edGo">Sign in</button></div></form></div>
+<div class="edmodal hidden" id="edModal" role="dialog" aria-modal="true" aria-labelledby="edTitle"><form class="edcard" id="edForm"><h2 id="edTitle" style="margin:0">Editor sign-in</h2><p class="note" style="margin:6px 0 14px">Enter your name and the team password. You only need to do this once on each device.</p><label class="edl">Your name<input id="edName" type="text" autocomplete="name" placeholder="e.g. Kavya" maxlength="40"></label><label class="edl">Team password<input id="edCode" type="password" autocomplete="off" placeholder="Password"></label><div class="note" id="edErr" role="status" style="min-height:18px;margin:8px 0 4px;color:var(--orange)"></div><div class="tools" style="justify-content:flex-end;gap:8px"><button type="button" id="edCancel">Cancel</button><button type="submit" class="primary" id="edGo">Sign in</button></div></form></div>
 <div class="shtoast hidden" id="shToast" role="status"><span></span><button type="button" class="wbtn hidden">Editor sign-in</button></div>
 <div class="modal hidden" id="priModal" role="dialog" aria-modal="true" aria-labelledby="priTitle">
   <div class="mbox">
@@ -2559,17 +2560,18 @@ function shSave(){if(!SHARED)return;const snap=shSnap();if(snap===shLast)return;
   clearTimeout(shTimer);shTimer=setTimeout(shPush,500);shWho('Saving…')}
 async function shPush(){shTimer=null;if(shBusy){shTimer=setTimeout(shPush,400);return}
   const snap=shSnap();if(snap===shLast){shWho();return}shBusy=true;let retry=false;
-  try{const r=await fetch('/api/state',{method:'POST',headers:{'Content-Type':'application/json','x-editor-code':shCode},body:JSON.stringify({baseVer:shVer,state:JSON.parse(snap)})});
+  try{const r=await fetch('/api/state',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},shHdr(shCode,shName)),body:JSON.stringify({baseVer:shVer,state:JSON.parse(snap)})});
     const j=await r.json().catch(()=>({}));
     if(r.ok){shVer=j.ver;shLast=snap;shBy=j.by;shAt=j.at;shWho('Saved for everyone')}
     else if(r.status===409){shVer=j.ver;shBy=j.by;shAt=j.at;shApply(fixState(Object.assign(JSON.parse(JSON.stringify(DEF)),j.state||{})));shLast=shSnap();render();shWho();shToast((j.by||'Someone')+' saved changes just before you, so your last change wasn’t saved. You’re now seeing the latest version: please redo it.')}
-    else if(r.status===401){shSignOut();shApply(JSON.parse(shLast));render();shToast('Your editor code no longer works. Sign in again to make changes.',true)}
+    else if(r.status===401){shSignOut();shApply(JSON.parse(shLast));render();shToast('The team password has changed. Sign in again to make changes.',true)}
     else if(r.status===413){shApply(JSON.parse(shLast));render();shWho();shToast('That change made the tracker too big to save (cover images take a lot of space). Try removing an image.')}
     else retry=true}
   catch(e){retry=true}
   shBusy=false;if(retry){shWho('Couldn’t save. Retrying…');shTimer=setTimeout(shPush,5000)}}
 function shSignOut(){shCode='';shName='';try{localStorage.removeItem('hnct-editor');localStorage.removeItem('hnct-editor-name')}catch(e){}shWho()}
-async function shCheck(code){const r=await fetch('/api/state?check=1',{method:'POST',headers:{'x-editor-code':code}});const j=await r.json().catch(()=>({}));return r.ok&&j.name?j.name:null}
+const shHdr=(code,name)=>({'x-editor-code':code,'x-editor-name':encodeURIComponent(name||'')});
+async function shCheck(code,name){const r=await fetch('/api/state?check=1',{method:'POST',headers:shHdr(code,name)});const j=await r.json().catch(()=>({}));return r.ok&&j.name?j.name:null}
 async function shPoll(){if(!SHARED||document.hidden||shBusy||shTimer)return;
   try{const r=await fetch('/api/state?since='+shVer,{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.same||!(j.ver>shVer))return;
     if(shEditingNow())return;shVer=j.ver;shBy=j.by;shAt=j.at;shApply(fixState(Object.assign(JSON.parse(JSON.stringify(DEF)),j.state||{})));shLast=shSnap();render();shWho()}catch(e){}}
@@ -2582,15 +2584,15 @@ async function shInit(){let r,j;try{r=await fetch('/api/state',{cache:'no-store'
   const base=fixState(Object.assign(JSON.parse(JSON.stringify(DEF)),j.state||{}));if(!S.owners)S.owners=DEF_OWNERS.slice();
   shApply(base);if(!S.owners)S.owners=DEF_OWNERS.slice();
   const snapNow=shSnap();shLast=raw&&raw===snapNow?snapNow:(raw||'');
-  if(shCode){const n=await shCheck(shCode).catch(()=>null);if(n){shName=n;try{localStorage.setItem('hnct-editor-name',n)}catch(e){}}else shSignOut()}
+  if(shCode){const n=await shCheck(shCode,shName).catch(()=>null);if(n){shName=n;try{localStorage.setItem('hnct-editor-name',n)}catch(e){}}else shSignOut()}
   if(!raw||snapNow!==raw){shLast=shCode?'__push__':snapNow;if(shCode)shPush()}
   render();shWho();setInterval(shPoll,20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)shPoll()})}
-$('who').addEventListener('click',e=>{if(e.target.id==='shOut')shSignOut();if(e.target.id==='shIn'){$('edModal').classList.remove('hidden');$('edCode').value='';$('edErr').textContent='';$('edCode').focus()}});
-$('shToast').querySelector('button').addEventListener('click',()=>{$('shToast').classList.add('hidden');$('edModal').classList.remove('hidden');$('edCode').value='';$('edErr').textContent='';$('edCode').focus()});
+$('who').addEventListener('click',e=>{if(e.target.id==='shOut')shSignOut();if(e.target.id==='shIn'){$('edModal').classList.remove('hidden');$('edCode').value='';$('edName').value=shName||'';$('edErr').textContent='';($('edName').value?$('edCode'):$('edName')).focus()}});
+$('shToast').querySelector('button').addEventListener('click',()=>{$('shToast').classList.add('hidden');$('edModal').classList.remove('hidden');$('edCode').value='';$('edName').value=shName||'';$('edErr').textContent='';($('edName').value?$('edCode'):$('edName')).focus()});
 $('edCancel').addEventListener('click',()=>$('edModal').classList.add('hidden'));
-$('edForm').addEventListener('submit',async e=>{e.preventDefault();const code=$('edCode').value.trim();if(!code){$('edErr').textContent='Enter your editor code.';return}
-  $('edGo').disabled=true;$('edErr').textContent='Checking…';const n=await shCheck(code).catch(()=>null);$('edGo').disabled=false;
-  if(!n){$('edErr').textContent='That code isn’t right. Ask Boi for your editor code.';return}
+$('edForm').addEventListener('submit',async e=>{e.preventDefault();const code=$('edCode').value.trim(),nm=$('edName').value.trim();if(!nm){$('edErr').textContent='Enter your name.';return}if(!code){$('edErr').textContent='Enter the team password.';return}
+  $('edGo').disabled=true;$('edErr').textContent='Checking…';const n=await shCheck(code,nm).catch(()=>null);$('edGo').disabled=false;
+  if(!n){$('edErr').textContent='That password isn’t right. Ask Boi for it.';return}
   shCode=code;shName=n;try{localStorage.setItem('hnct-editor',code);localStorage.setItem('hnct-editor-name',n)}catch(e){}
   $('edModal').classList.add('hidden');shWho();shToast('Signed in as '+n+'. Your changes now save for everyone.')});
 shInit();

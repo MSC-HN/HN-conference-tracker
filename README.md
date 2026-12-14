@@ -14,10 +14,9 @@ Hosted on Vercel. Every push to `main` redeploys the site.
 ## Setup in Vercel (one time)
 
 1. **Storage** tab → add **Upstash Redis** (free) → connect it to this project. This adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` automatically.
-2. **Settings → Environment Variables** → add `EDITOR_CODES`, one `Name:code` pair per editor, separated by commas, e.g.
-   `Boi:river-7425, Kavya:mango-3381`
-   Codes must be at least 6 characters. To remove someone, delete their pair.
+2. **Settings → Environment Variables** → add `EDITOR_CODES`. Simplest: one team password (at least 6 characters, no spaces), e.g. `hnteam2027`. Each editor signs in once with their name and that password.
+   For personal codes instead, use `Name:code` pairs separated by commas, e.g. `Boi:river-7425, Kavya:mango-3381`.
 3. **Deployments** → latest deployment → **⋯ → Redeploy** (environment changes only apply after a redeploy).
-4. Open the site, click **Editor sign-in** at the bottom of the left menu and enter your code. The first editor to sign in copies the starting list into the database.
+4. Open the site, click **Editor sign-in** at the bottom of the left menu and enter your name and the password. The first editor to sign in copies the starting list into the database.
 
 Without the database, the page still works, but changes stay in each person's browser.

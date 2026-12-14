@@ -5,7 +5,8 @@
 // POST /api/state            -> saves new data (needs a valid editor code)
 //
 // Needs, in Vercel > Settings > Environment Variables:
-//   EDITOR_CODES   e.g.  Boi:sunflower-42, Kavya:mango-17
+//   EDITOR_CODES   either one team password, e.g.  hnteam2027
+//                  or personal codes,           e.g.  Boi:sunflower-42, Kavya:mango-17
 //   KV_REST_API_URL + KV_REST_API_TOKEN   (added automatically when you connect Upstash Redis)
 const crypto = require('crypto');
 
@@ -34,8 +35,10 @@ async function redis(cmd) {
 function editors() {
   const out = [];
   String(process.env.EDITOR_CODES || '').split(/[,\n;]+/).forEach(pair => {
-    const m = pair.trim().match(/^(.+?)\s*[:=]\s*(\S+)$/);
+    const p = pair.trim();
+    const m = p.match(/^(.+?)\s*[:=]\s*(\S+)$/);
     if (m && m[2].length >= 6) out.push({ name: m[1].trim(), code: m[2] });
+    else if (!m && p.length >= 6 && !/\s/.test(p)) out.push({ name: '', code: p }); // shared team password
   });
   return out;
 }
@@ -45,10 +48,16 @@ function same(a, b) {
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 
-function whoIs(code) {
+function cleanName(n) {
+  try { n = decodeURIComponent(String(n || '')); } catch (e) { n = ''; }
+  return n.replace(/[^\p{L}\p{N} .'&-]/gu, '').trim().slice(0, 40);
+}
+
+function whoIs(code, typedName) {
   if (!code) return null;
   const e = editors().find(e => same(e.code, code));
-  return e ? e.name : null;
+  if (!e) return null;
+  return e.name || cleanName(typedName) || 'Team member';
 }
 
 async function current() {
@@ -71,7 +80,7 @@ module.exports = async (req, res) => {
     }
     if (req.method !== 'POST') return res.status(405).json({ app: APP, error: 'method' });
 
-    const name = whoIs(req.headers['x-editor-code']);
+    const name = whoIs(req.headers['x-editor-code'], req.headers['x-editor-name']);
     if (!name) return res.status(401).json({ app: APP, error: 'bad-code', editing });
     if (req.query && req.query.check) return res.status(200).json({ app: APP, name });
 
