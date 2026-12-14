@@ -322,6 +322,9 @@ button.stat:hover{border-color:var(--blue)}button.stat.sel{border:2px solid var(
 .lihead{display:flex;gap:12px;align-items:flex-start}.lihead b{color:light-dark(var(--navy),#fff)}
 .lipaste textarea{width:100%;min-height:96px;resize:vertical;font:inherit;font-size:14px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink)}
 .stp.st-Interested{background:#FFF3DC;color:#8A5300}
+.bkrow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 0;border-top:1px solid var(--line)}.bkrow b{color:var(--navy)}
+.btnlike{display:inline-flex;align-items:center;height:40px;padding:0 16px;border:1px solid var(--line);border-radius:10px;font-weight:600;font-size:14px;cursor:pointer;background:var(--card);color:var(--navy);white-space:nowrap}.btnlike:hover{border-color:var(--blue);color:var(--blue)}
+.bkconfirm.hidden{display:none}.bkconfirm{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 14px;border-radius:10px;background:#FFF7E8;border:1px solid #F5D9A8;flex-wrap:wrap}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -523,7 +526,14 @@ button.stat:hover{border-color:var(--blue)}button.stat.sel{border:2px solid var(
   </div>
   <div id="set-data" class="panel hidden">
     <div class="card scard">
-      <div class="shead"><div><h2>Sample data</h2><p class="note">The conferences here are samples for layout only. Your changes are kept in this browser.</p></div></div>
+      <div class="shead"><div><h2>Share your copy</h2><p class="note">Your changes (statuses, owners, added conferences, recipients) are saved in this browser only. To give someone your version, download a backup and send it to them with the tracker link. They load it here.</p></div></div>
+      <div class="bkrow"><div><b>Download backup</b><span class="note" style="display:block">A small file with everything you've changed.</span></div><button class="primary" id="bkDl" type="button">Download backup</button></div>
+      <div class="bkrow"><div><b>Load a backup</b><span class="note" style="display:block">Replaces what's in this browser with the backup someone sent you.</span></div><label class="btnlike" for="bkIn">Choose file</label><input type="file" id="bkIn" accept=".json,application/json" class="hidden"></div>
+      <div id="bkMsg" class="note" role="status" style="min-height:18px"></div>
+      <div id="bkConfirm" class="hidden bkconfirm"></div>
+    </div>
+    <div class="card scard">
+      <div class="shead"><div><h2>Start over</h2></div></div>
       <div class="danger"><div><b>Reset to starting data</b><span class="note" style="display:block">Puts back the researched conference list (December 2026), recipients and message. Your edits will be lost.</span></div><button id="reset" style="color:var(--orange);border-color:var(--orange)">Reset</button></div>
     </div>
   </div>
@@ -2382,6 +2392,22 @@ async function saveCsv(c,msgEl,label){
 const viewLabel=()=>[$('fApp').value,$('fArea').value,$('fPri').value,$('fLoc').value,$('fOwner').value,($('fTime').selectedIndex>0?$('fTime').options[$('fTime').selectedIndex].text.replace('…',''):'')].filter(Boolean).join('-').toLowerCase().replace(/[^a-z0-9]+/g,'-')||'all';
 $('tCsvDl').addEventListener('click',()=>saveCsv(toCsv(viewList),$('tCsvMsg'),viewLabel()));
 $('tCsvCopy').addEventListener('click',async()=>{const c=toCsv(viewList);try{await navigator.clipboard.writeText(c.text);$('tCsvMsg').textContent=c.n+' rows copied.'}catch(e){$('tCsvMsg').textContent='Copy was blocked by the browser.'}});
+async function saveFile(name,text,mime,msgEl){const api=await getDl();
+  if(api){try{await api.save({filename:name,data:text});msgEl.textContent='Downloaded '+name+'.'}catch(e){msgEl.textContent='Download was cancelled or blocked.'}return}
+  try{const u=URL.createObjectURL(new Blob([text],{type:mime})),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);msgEl.textContent='Downloaded '+name+'.'}catch(e){msgEl.textContent='Download isn’t available in this view. Open the tracker from its own link and try again.'}}
+$('bkDl').addEventListener('click',()=>{const b={app:'hn-conference-tracker',kind:'backup',savedAt:new Date().toISOString(),data:S};saveFile('hn-tracker-backup-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(b),'application/json',$('bkMsg'))});
+let bkPending=null;
+$('bkIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const box=$('bkConfirm');box.classList.add('hidden');bkPending=null;
+  try{const j=JSON.parse(await f.text()),d=j&&j.data;if(!d||!Array.isArray(d.conf)||d.conf.some(c=>!c||typeof c.name!=='string'||typeof c.start!=='string'))throw 0;
+    bkPending=d;const n=d.conf.length,ap=d.conf.filter(c=>c.stage==='Applied').length,co=d.conf.filter(c=>c.stage==='Confirmed').length,it=d.conf.filter(c=>c.stage==='Interested').length;
+    $('bkMsg').textContent='';box.innerHTML='<div><b></b><span class="note" style="display:block"></span></div><span class="tools" style="gap:8px"><button type="button" id="bkNo">Cancel</button><button type="button" class="primary" id="bkYes">Replace my data</button></span>';
+    box.querySelector('b').textContent=f.name;box.querySelector('.note').textContent=n+' conferences ('+it+' interested, '+ap+' applied, '+co+' confirmed)'+(j.savedAt?' · saved '+new Date(j.savedAt).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'')+'. This replaces everything in this browser.';
+    box.classList.remove('hidden')}
+  catch(err){$('bkMsg').textContent='That file isn’t a tracker backup. Use the file made with “Download backup”.'}});
+$('bkConfirm').addEventListener('click',e=>{if(e.target.id==='bkNo'){bkPending=null;$('bkConfirm').classList.add('hidden')}
+  if(e.target.id==='bkYes'&&bkPending){S=Object.assign(JSON.parse(JSON.stringify(DEF)),bkPending);if(!S.owners)S.owners=DEF_OWNERS.slice();
+    if(S.dataVer!==DATAVER){const have=new Set(S.conf.map(c=>c.id));S.conf=S.conf.concat(JSON.parse(JSON.stringify(SHEET.concat(EXTRA))).filter(c=>!have.has(c.id)));S.dataVer=DATAVER}
+    save();bkPending=null;$('bkConfirm').classList.add('hidden');$('bkMsg').textContent='Backup loaded: '+S.conf.length+' conferences.';openId=null;render()}});
 $('reset').addEventListener('click',()=>{S=JSON.parse(JSON.stringify(DEF));S.owners=DEF_OWNERS.slice();save();openId=null;render()});
 {const t=new Date(Date.now()+864e5);$('sDate').value=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');$('sDate').min=new Date().toISOString().slice(0,10)}
 $('auto').addEventListener('change',()=>{S.auto=$('auto').checked;save();sched()});
