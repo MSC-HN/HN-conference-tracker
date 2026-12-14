@@ -325,6 +325,16 @@ button.stat:hover{border-color:var(--blue)}button.stat.sel{border:2px solid var(
 .bkrow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 0;border-top:1px solid var(--line)}.bkrow b{color:var(--navy)}
 .btnlike{display:inline-flex;align-items:center;height:40px;padding:0 16px;border:1px solid var(--line);border-radius:10px;font-weight:600;font-size:14px;cursor:pointer;background:var(--card);color:var(--navy);white-space:nowrap}.btnlike:hover{border-color:var(--blue);color:var(--blue)}
 .bkconfirm.hidden{display:none}.bkconfirm{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 14px;border-radius:10px;background:#FFF7E8;border:1px solid #F5D9A8;flex-wrap:wrap}
+/* shared mode */
+.who{margin-top:auto;padding:14px 12px;border-top:1px solid rgba(255,255,255,.14);display:flex;flex-direction:column;gap:6px;font-size:13px;color:#C9D7EE}.who.hidden{display:none}
+.who-l{display:flex;align-items:center;gap:8px;color:#fff}.who-l b{font-weight:700}.who-s{font-size:12px;color:#9FB5DA}
+.who .dot{width:8px;height:8px;border-radius:50%;background:#9FB5DA}.who .dot.on{background:#5BD3A0}
+.wbtn{height:34px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;font-weight:600;font-size:13px;cursor:pointer;align-self:flex-start}.wbtn:hover{background:rgba(255,255,255,.12)}
+.wlink{background:none;border:0;padding:0;color:#BFD2F7;font-size:12.5px;text-decoration:underline;cursor:pointer;align-self:flex-start;height:auto}
+.edmodal{position:fixed;inset:0;background:rgba(11,42,91,.35);display:flex;align-items:center;justify-content:center;z-index:60;padding:16px}.edmodal.hidden{display:none}
+.edcard{background:#fff;border-radius:16px;padding:22px;width:min(380px,100%);box-shadow:0 20px 50px rgba(11,42,91,.25)}.edcard input{width:100%;height:44px;font-size:15px}
+.shtoast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#0B2A5B;color:#fff;padding:12px 16px;border-radius:12px;display:flex;align-items:center;gap:14px;z-index:70;box-shadow:0 12px 30px rgba(11,42,91,.3);max-width:min(640px,92vw);font-size:14px}.shtoast.hidden{display:none}
+@media(min-width:861px){nav{position:sticky;top:0;align-self:flex-start;height:100vh;overflow:auto}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -335,6 +345,7 @@ button.stat:hover{border-color:var(--blue)}button.stat.sel{border:2px solid var(
   <a href="#overview" data-v="overview">Overview</a>
   <a href="#all-conferences" data-v="all-conferences">All conferences</a>
   <a href="#config" data-v="config">Settings</a>
+  <div class="who hidden" id="who" aria-live="polite"></div>
 </nav>
 <main>
 
@@ -540,6 +551,8 @@ button.stat:hover{border-color:var(--blue)}button.stat.sel{border:2px solid var(
 </section>
 </main>
 </div>
+<div class="edmodal hidden" id="edModal" role="dialog" aria-modal="true" aria-labelledby="edTitle"><form class="edcard" id="edForm"><h2 id="edTitle" style="margin:0">Editor sign-in</h2><p class="note" style="margin:6px 0 14px">Enter the editor code Boi gave you. You only need to do this once on each device.</p><input id="edCode" type="password" autocomplete="off" placeholder="Editor code" aria-label="Editor code"><div class="note" id="edErr" role="status" style="min-height:18px;margin:8px 0 4px;color:var(--orange)"></div><div class="tools" style="justify-content:flex-end;gap:8px"><button type="button" id="edCancel">Cancel</button><button type="submit" class="primary" id="edGo">Sign in</button></div></form></div>
+<div class="shtoast hidden" id="shToast" role="status"><span></span><button type="button" class="wbtn hidden">Editor sign-in</button></div>
 <div class="modal hidden" id="priModal" role="dialog" aria-modal="true" aria-labelledby="priTitle">
   <div class="mbox">
     <div class="tools" style="justify-content:space-between;align-items:flex-start"><div><h2 id="priTitle" style="margin:0">How priority is calculated</h2><p class="note" style="margin:4px 0 0" id="priLead"></p></div><div class="tools" style="gap:6px"><button type="button" id="priEdit" class="hidden" style="height:38px;font-size:13px">Edit rules</button><button type="button" class="x" data-pri-close aria-label="Close">×</button></div></div>
@@ -2004,8 +2017,9 @@ const SAMPLE=[
 const DEF={dataVer:5,conf:SAMPLE.concat(SHEET,EXTRA),rcp:[],sel:[],subj:'H&N Conference Briefing | Upcoming conferences',msg:'Hello team,\n\nHere are the upcoming health and nutrition conferences, sorted by priority. Please flag any you want to attend or submit to.\n\nRegards,\nH&N team'};
 const load=()=>{try{const s=JSON.parse(localStorage.getItem('hnct')||'null');if(s&&s.conf)return s}catch(e){}return JSON.parse(JSON.stringify(DEF))};
 
-let S=load();if(S.dataVer!==DATAVER){if((S.dataVer||0)<2)S.conf=S.conf.filter(c=>c.source!=='Sample'&&c.source!=='Web research (Dec 2026)').concat(JSON.parse(JSON.stringify(SAMPLE)));const have=new Set(S.conf.map(c=>c.id));S.conf=S.conf.concat(JSON.parse(JSON.stringify(SHEET.concat(EXTRA))).filter(c=>!have.has(c.id)));S.dataVer=DATAVER;try{localStorage.setItem('hnct',JSON.stringify(S))}catch(e){}}if(!Array.isArray(S.owners)){S.owners=DEF_OWNERS.slice();S.conf.forEach(c=>{if(c.owner&&c.owner!=='Unassigned'&&!S.owners.includes(c.owner))S.owners.push(c.owner)})}S.conf.forEach(c=>{if(!c.stage)c.stage=c.applied?'Applied':'Not applied';delete c.applied});if(!Array.isArray(S.sel))S.sel=S.rcp.slice();if(!Array.isArray(S.sched))S.sched=[];if(typeof S.auto!=='boolean')S.auto=true;
-const save=()=>{try{localStorage.setItem('hnct',JSON.stringify(S))}catch(e){}};
+function fixState(o){if(o.dataVer!==DATAVER){if((o.dataVer||0)<2)o.conf=o.conf.filter(c=>c.source!=='Sample'&&c.source!=='Web research (Dec 2026)').concat(JSON.parse(JSON.stringify(SAMPLE)));const have=new Set(o.conf.map(c=>c.id));o.conf=o.conf.concat(JSON.parse(JSON.stringify(SHEET.concat(EXTRA))).filter(c=>!have.has(c.id)));o.dataVer=DATAVER;try{localStorage.setItem('hnct',JSON.stringify(o))}catch(e){}}if(!Array.isArray(o.owners)){o.owners=DEF_OWNERS.slice();o.conf.forEach(c=>{if(c.owner&&c.owner!=='Unassigned'&&!o.owners.includes(c.owner))o.owners.push(c.owner)})}o.conf.forEach(c=>{if(!c.stage)c.stage=c.applied?'Applied':'Not applied';delete c.applied});if(!Array.isArray(o.sel))o.sel=o.rcp.slice();if(!Array.isArray(o.sched))o.sched=[];if(typeof o.auto!=='boolean')o.auto=true;;return o}
+let S=fixState(load());
+const save=()=>{try{localStorage.setItem('hnct',JSON.stringify(S))}catch(e){}if(typeof shSave==='function')shSave()};
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -2493,6 +2507,7 @@ $('priBody').addEventListener('click',async e=>{
   if(e.target.id==='e-cancel'){priEditing=false;if(canEditRules)$('priEdit').classList.remove('hidden');priView()}
   if(e.target.id==='e-def'){const keep=RULES;RULES=JSON.parse(JSON.stringify(DEFR));priEditForm();RULES=keep}
   if(e.target.id==='e-save'){const r=priReadForm();if(typeof r==='string'){$('e-err').textContent=r;return}
+    if(SHARED){if(!shCode){$('e-err').textContent='Sign in as an editor to change the rules.';return}S.rules=r;RULES=r;priEditing=false;$('priEdit').classList.remove('hidden');save();render();return}
     if(!dbApi){$('e-err').textContent='Saving is not available in this view.';return}
     e.target.disabled=true;$('e-err').textContent='Saving…';
     try{await dbApi.doc('config/priority').set({rules:r});RULES=r;priEditing=false;$('priEdit').classList.remove('hidden');render()}
@@ -2525,6 +2540,60 @@ getDl();
     d.doc('config/priority').onSnapshot(snap=>{const x=snap.exists?snap.data():null;RULES=x&&validRules(x.rules)?JSON.parse(JSON.stringify(x.rules)):JSON.parse(JSON.stringify(DEFR));render()},()=>{});
   }).catch(()=>{});
 })(0);
+/* ---------- Shared mode (when hosted with /api/state, e.g. on Vercel) ---------- */
+const SH_KEYS=['conf','rcp','sel','subj','msg','sched','auto','rep','owners','dataVer','rules'];
+let SHARED=false,shVer=0,shLast='',shCode='',shName='',shTimer=null,shBusy=false,shBy='',shAt='',shToastT=null;
+try{shCode=localStorage.getItem('hnct-editor')||'';shName=localStorage.getItem('hnct-editor-name')||''}catch(e){}
+function shSnap(){const o={};SH_KEYS.forEach(k=>{if(S[k]!==undefined)o[k]=S[k]});return JSON.stringify(o)}
+function shApply(o){SH_KEYS.forEach(k=>{if(o[k]!==undefined)S[k]=JSON.parse(JSON.stringify(o[k]))});RULES=validRules(S.rules)?JSON.parse(JSON.stringify(S.rules)):JSON.parse(JSON.stringify(DEFR))}
+function shToast(msg,withSignIn){const t=$('shToast');t.querySelector('span').textContent=msg;t.querySelector('button').classList.toggle('hidden',!withSignIn);t.classList.remove('hidden');clearTimeout(shToastT);shToastT=setTimeout(()=>t.classList.add('hidden'),6000)}
+const ago=iso=>{if(!iso)return'';const m=Math.round((Date.now()-new Date(iso))/6e4);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':new Date(iso).toLocaleDateString('en-GB',{day:'numeric',month:'short'})};
+function shWho(status){if(!SHARED)return;const w=$('who');w.classList.remove('hidden');
+  const last=shAt?'Last change '+ago(shAt)+(shBy?' by '+shBy:''):'';
+  w.innerHTML=shCode?`<div class="who-l"><span class="dot on"></span>Editing as <b></b></div><div class="who-s"></div><button type="button" class="wlink" id="shOut">Sign out</button>`:`<div class="who-l"><span class="dot"></span>View only</div><div class="who-s"></div><button type="button" class="wbtn" id="shIn">Editor sign-in</button>`;
+  if(shCode)w.querySelector('b').textContent=shName||'editor';w.querySelector('.who-s').textContent=status||last;
+  document.body.classList.toggle('viewonly',!shCode);canEditRules=!!shCode;$('priEdit').classList.toggle('hidden',!canEditRules||priEditing)}
+function shEditingNow(){const a=document.activeElement;return(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.closest('main'))||!$('addForm').classList.contains('hidden')||aboutEdit||priEditing}
+function shSave(){if(!SHARED)return;const snap=shSnap();if(snap===shLast)return;
+  if(!shCode){shApply(JSON.parse(shLast));render();shToast('You’re in view-only mode, so that change wasn’t saved.',true);return}
+  clearTimeout(shTimer);shTimer=setTimeout(shPush,500);shWho('Saving…')}
+async function shPush(){shTimer=null;if(shBusy){shTimer=setTimeout(shPush,400);return}
+  const snap=shSnap();if(snap===shLast){shWho();return}shBusy=true;let retry=false;
+  try{const r=await fetch('/api/state',{method:'POST',headers:{'Content-Type':'application/json','x-editor-code':shCode},body:JSON.stringify({baseVer:shVer,state:JSON.parse(snap)})});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok){shVer=j.ver;shLast=snap;shBy=j.by;shAt=j.at;shWho('Saved for everyone')}
+    else if(r.status===409){shVer=j.ver;shBy=j.by;shAt=j.at;shApply(fixState(Object.assign(JSON.parse(JSON.stringify(DEF)),j.state||{})));shLast=shSnap();render();shWho();shToast((j.by||'Someone')+' saved changes just before you, so your last change wasn’t saved. You’re now seeing the latest version: please redo it.')}
+    else if(r.status===401){shSignOut();shApply(JSON.parse(shLast));render();shToast('Your editor code no longer works. Sign in again to make changes.',true)}
+    else if(r.status===413){shApply(JSON.parse(shLast));render();shWho();shToast('That change made the tracker too big to save (cover images take a lot of space). Try removing an image.')}
+    else retry=true}
+  catch(e){retry=true}
+  shBusy=false;if(retry){shWho('Couldn’t save. Retrying…');shTimer=setTimeout(shPush,5000)}}
+function shSignOut(){shCode='';shName='';try{localStorage.removeItem('hnct-editor');localStorage.removeItem('hnct-editor-name')}catch(e){}shWho()}
+async function shCheck(code){const r=await fetch('/api/state?check=1',{method:'POST',headers:{'x-editor-code':code}});const j=await r.json().catch(()=>({}));return r.ok&&j.name?j.name:null}
+async function shPoll(){if(!SHARED||document.hidden||shBusy||shTimer)return;
+  try{const r=await fetch('/api/state?since='+shVer,{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.same||!(j.ver>shVer))return;
+    if(shEditingNow())return;shVer=j.ver;shBy=j.by;shAt=j.at;shApply(fixState(Object.assign(JSON.parse(JSON.stringify(DEF)),j.state||{})));shLast=shSnap();render();shWho()}catch(e){}}
+async function shInit(){let r,j;try{r=await fetch('/api/state',{cache:'no-store'});if(!/json/.test(r.headers.get('content-type')||''))return;j=await r.json()}catch(e){return}
+  if(!j||j.app!=='hn-tracker')return;
+  if(j.error==='no-db'){$('who').classList.remove('hidden');$('who').innerHTML='<div class="who-s">Shared saving isn’t set up yet. Changes stay in this browser.</div>';return}
+  if(!r.ok)return;
+  SHARED=true;shVer=j.ver||0;shBy=j.by||'';shAt=j.at||'';
+  const raw=j.state?JSON.stringify(j.state):'';
+  const base=fixState(Object.assign(JSON.parse(JSON.stringify(DEF)),j.state||{}));if(!S.owners)S.owners=DEF_OWNERS.slice();
+  shApply(base);if(!S.owners)S.owners=DEF_OWNERS.slice();
+  const snapNow=shSnap();shLast=raw&&raw===snapNow?snapNow:(raw||'');
+  if(shCode){const n=await shCheck(shCode).catch(()=>null);if(n){shName=n;try{localStorage.setItem('hnct-editor-name',n)}catch(e){}}else shSignOut()}
+  if(!raw||snapNow!==raw){shLast=shCode?'__push__':snapNow;if(shCode)shPush()}
+  render();shWho();setInterval(shPoll,20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)shPoll()})}
+$('who').addEventListener('click',e=>{if(e.target.id==='shOut')shSignOut();if(e.target.id==='shIn'){$('edModal').classList.remove('hidden');$('edCode').value='';$('edErr').textContent='';$('edCode').focus()}});
+$('shToast').querySelector('button').addEventListener('click',()=>{$('shToast').classList.add('hidden');$('edModal').classList.remove('hidden');$('edCode').value='';$('edErr').textContent='';$('edCode').focus()});
+$('edCancel').addEventListener('click',()=>$('edModal').classList.add('hidden'));
+$('edForm').addEventListener('submit',async e=>{e.preventDefault();const code=$('edCode').value.trim();if(!code){$('edErr').textContent='Enter your editor code.';return}
+  $('edGo').disabled=true;$('edErr').textContent='Checking…';const n=await shCheck(code).catch(()=>null);$('edGo').disabled=false;
+  if(!n){$('edErr').textContent='That code isn’t right. Ask Boi for your editor code.';return}
+  shCode=code;shName=n;try{localStorage.setItem('hnct-editor',code);localStorage.setItem('hnct-editor-name',n)}catch(e){}
+  $('edModal').classList.add('hidden');shWho();shToast('Signed in as '+n+'. Your changes now save for everyone.')});
+shInit();
 }
 </script>
 </body>
