@@ -545,7 +545,8 @@ const PARTS=['Attend only','Abstract / paper','Poster','Speaker / panel','Nomina
 const DEFR={loc:{delhi:3,india:2,abroad:1},cost:{free:3,low:2,high:1,unknown:1,limit:10000},theme:{core:3,other:1,none:0,list:['Nutrition','MNCH','Digital health','Health systems']},band:{high:7,medium:4}};
 let RULES=JSON.parse(JSON.stringify(DEFR));
 const maxS=()=>Math.max(RULES.loc.delhi,RULES.loc.india,RULES.loc.abroad)+Math.max(RULES.cost.free,RULES.cost.low,RULES.cost.high,RULES.cost.unknown)+Math.max(RULES.theme.core,RULES.theme.other,RULES.theme.none);
-const DATAVER=3;
+const DATAVER=4;
+const EXTRA=[{"id": "a01", "name": "Community Resilience Partnership Program (CRPP) Partnership Forum 2027", "start": "2027-02-23", "end": "2027-02-24", "city": "Bangkok", "country": "Thailand", "area": "Health", "themes": "Public health policy, Nutrition", "part": "Abstract / paper", "cost": 0, "dlWhat": "Solution submission", "dlDate": "2026-12-15", "owner": "Unassigned", "stage": "Applied", "web": "https://www.adb.org/news/events/community-resilience-partnership-program-partnership-forum-2027-call-solutions", "source": "Added by team", "org": "Asian Development Bank (CRPP Secretariat)", "about": "Call for one-page, pro-poor climate adaptation solutions, especially from women practitioners in South Asia, Southeast Asia and the Pacific. One solution per theme is selected and presented at the forum in Bangkok, with ADB covering presenters’ travel. Themes: early warning and anticipatory action; women’s frontline roles; nutrition through climate-resilient agriculture and adaptive social protection; informal urban settings."}];
 const SHEET=[
 {
 "id": "k00",
@@ -1990,10 +1991,10 @@ const SAMPLE=[
 "about": "15th European Nutrition Conference, at De Doelen Congress Centre in Rotterdam. Abstract submission and registration had not yet opened when last checked."
 }
 ];
-const DEF={dataVer:3,conf:SAMPLE.concat(SHEET),rcp:[],sel:[],subj:'H&N Conference Briefing | Upcoming conferences',msg:'Hello team,\n\nHere are the upcoming health and nutrition conferences, sorted by priority. Please flag any you want to attend or submit to.\n\nRegards,\nH&N team'};
+const DEF={dataVer:4,conf:SAMPLE.concat(SHEET,EXTRA),rcp:[],sel:[],subj:'H&N Conference Briefing | Upcoming conferences',msg:'Hello team,\n\nHere are the upcoming health and nutrition conferences, sorted by priority. Please flag any you want to attend or submit to.\n\nRegards,\nH&N team'};
 const load=()=>{try{const s=JSON.parse(localStorage.getItem('hnct')||'null');if(s&&s.conf)return s}catch(e){}return JSON.parse(JSON.stringify(DEF))};
 
-let S=load();if(S.dataVer!==DATAVER){if((S.dataVer||0)<2)S.conf=S.conf.filter(c=>c.source!=='Sample'&&c.source!=='Web research (Dec 2026)').concat(JSON.parse(JSON.stringify(SAMPLE)));const have=new Set(S.conf.map(c=>c.id));S.conf=S.conf.concat(JSON.parse(JSON.stringify(SHEET)).filter(c=>!have.has(c.id)));S.dataVer=DATAVER;try{localStorage.setItem('hnct',JSON.stringify(S))}catch(e){}}if(!Array.isArray(S.owners)){S.owners=DEF_OWNERS.slice();S.conf.forEach(c=>{if(c.owner&&c.owner!=='Unassigned'&&!S.owners.includes(c.owner))S.owners.push(c.owner)})}S.conf.forEach(c=>{if(!c.stage)c.stage=c.applied?'Applied':'Not applied';delete c.applied});if(!Array.isArray(S.sel))S.sel=S.rcp.slice();if(!Array.isArray(S.sched))S.sched=[];if(typeof S.auto!=='boolean')S.auto=true;
+let S=load();if(S.dataVer!==DATAVER){if((S.dataVer||0)<2)S.conf=S.conf.filter(c=>c.source!=='Sample'&&c.source!=='Web research (Dec 2026)').concat(JSON.parse(JSON.stringify(SAMPLE)));const have=new Set(S.conf.map(c=>c.id));S.conf=S.conf.concat(JSON.parse(JSON.stringify(SHEET.concat(EXTRA))).filter(c=>!have.has(c.id)));S.dataVer=DATAVER;try{localStorage.setItem('hnct',JSON.stringify(S))}catch(e){}}if(!Array.isArray(S.owners)){S.owners=DEF_OWNERS.slice();S.conf.forEach(c=>{if(c.owner&&c.owner!=='Unassigned'&&!S.owners.includes(c.owner))S.owners.push(c.owner)})}S.conf.forEach(c=>{if(!c.stage)c.stage=c.applied?'Applied':'Not applied';delete c.applied});if(!Array.isArray(S.sel))S.sel=S.rcp.slice();if(!Array.isArray(S.sched))S.sched=[];if(typeof S.auto!=='boolean')S.auto=true;
 const save=()=>{try{localStorage.setItem('hnct',JSON.stringify(S))}catch(e){}};
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
